@@ -44,6 +44,7 @@ from pydantic import (
 
 from yaozarrs import v04, v05, v06
 from yaozarrs._base import type_adapter
+from yaozarrs.v04._zarr_json import _discriminate_ome_v04_metadata
 from yaozarrs.v06._version import VERSIONS as V06_VERSIONS
 
 if TYPE_CHECKING:
@@ -188,6 +189,8 @@ class ZarrMetadata(BaseModel):
                 attrs["ome"], strict=strict
             )
         elif version == "0.4":
+            if _discriminate_ome_v04_metadata(attrs) is None:
+                return None  # none of the keys that identify v0.4 OME metadata
             return type_adapter(v04.OMEZarrGroupJSON).validate_python(
                 attrs, strict=strict
             )
