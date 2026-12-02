@@ -50,9 +50,6 @@ class _RemotePath:
     def __str__(self) -> str:
         return self._uri
 
-    def __repr__(self) -> str:
-        return f"_RemotePath({self._uri!r})"
-
     def exists(self) -> bool:
         # (array backends write through their own filesystem instance)
         self.fs.invalidate_cache(self.path)
@@ -107,12 +104,10 @@ def _public_path(path: Path | _RemotePath) -> Path | str:
 def _remove_tree(path: Path | _RemotePath, *, ignore_errors: bool = False) -> None:
     if isinstance(path, Path):
         shutil.rmtree(path, ignore_errors=ignore_errors)
-    else:
-        try:
-            path.fs.rm(path.path, recursive=True)
-        except OSError:
-            if not ignore_errors:
-                raise
+        return
+    # (an emptied prefix of an object store no longer exists, so may already be gone)
+    with contextlib.suppress(OSError) if ignore_errors else contextlib.nullcontext():
+        path.fs.rm(path.path, recursive=True)
 
 
 def _atomic_write(path: Path | _RemotePath, data: str) -> None:

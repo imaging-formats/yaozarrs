@@ -195,10 +195,61 @@ def test_write_remote_hierarchies(
     labels = f"{root}/labels.zarr"
     label = _make_label_image()
     LabelsBuilder(labels, writer="zarr").write_label("cells", label, data)
-    LabelsBuilder(labels, writer="zarr").write_label("nuclei", label, data)
+    builder = LabelsBuilder(labels, writer="zarr")
+    builder.write_label("nuclei", label, data)
+    assert isinstance(builder.root_path, str)
     np.testing.assert_array_equal(
         zarr.open_array(f"{labels}/nuclei/0", mode="r")[:], data
     )
+
+
+def test_write_image_file_uri(tmp_path: Path) -> None:
+    pytest.importorskip("fsspec")
+    pytest.importorskip("zarr")
+    image = _make_image("local", {"y": 1.0, "x": 1.0})
+    data = np.array([[1, 2], [3, 4]], dtype=np.uint16)
+
+    result = write_image(f"{tmp_path.as_uri()}/img.zarr", image, data, writer="zarr")
+
+    assert isinstance(result, Path)
+    assert (tmp_path / "img.zarr" / "zarr.json").exists()
+    yaozarrs.validate_zarr_store(result)
+
+
+def test_overwrite_remote_collection(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pytest.importorskip("zarr")
+    monkeypatch.chdir(tmp_path)
+    dest = f"memory://{tmp_path.name}/collection.zarr"
+    image = _make_image("remote", {"y": 1.0, "x": 1.0})
+    data = np.array([[1, 2], [3, 4]], dtype=np.uint16)
+    Bf2RawBuilder(dest, writer="zarr").write_image("0", image, data)
+
+    Bf2RawBuilder(dest, writer="zarr", overwrite=True).write_image("1", image, data)
+
+    assert Bf2RawBuilder(dest, writer="zarr").series == ("1",)
+    yaozarrs.validate_zarr_store(dest)
+
+
+def test_failed_first_remote_series_leaves_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fsspec = pytest.importorskip("fsspec")
+    pytest.importorskip("zarr")
+    monkeypatch.chdir(tmp_path)
+    dest = f"memory://{tmp_path.name}/collection.zarr"
+    image = _make_image("remote", {"y": 1.0, "x": 1.0})
+    data = np.array([[1, 2], [3, 4]], dtype=np.uint16)
+    failing_writer = Mock(side_effect=RuntimeError("disk full"))
+
+    with pytest.raises(RuntimeError, match="disk full"):
+        Bf2RawBuilder(dest, writer=failing_writer).write_image("0", image, data)
+    fs, path = fsspec.core.url_to_fs(dest)
+    assert not fs.exists(path)
+
+    Bf2RawBuilder(dest, writer="zarr").write_image("0", image, data)  # (retry)
+    yaozarrs.validate_zarr_store(dest)
 
 
 def test_unsupported_remote_writer_preserves_existing_image(tmp_path: Path) -> None:
