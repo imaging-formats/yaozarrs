@@ -6,13 +6,14 @@ title: Writing OME-Zarr
 # Writing OME-Zarr
 
 [`yaozarrs.write.v05`][] and [`yaozarrs.write.v06`][] write complete OME-Zarr
-stores (metadata *and* array data) to a local directory.  Both have the same
-functions (use the one matching your metadata models), and v0.6 adds
+stores (metadata *and* array data) to a local directory or an S3 URI.  Both have
+the same functions (use the one matching your metadata models), and v0.6 adds
 [`write_scene`][yaozarrs.write.v06.write_scene] and
 [`SceneBuilder`][yaozarrs.write.v06.SceneBuilder], for
 [scenes](ome_zarr_guide/index.md#working-with-scenes).
 
 Writing needs an array backend, see [Array writer backends](#array-writer-backends).
+S3 destinations also need `io` extra dependency (`pip install "yaozarrs[io]"`).
 
 ## The general pattern
 
@@ -50,8 +51,9 @@ arrays["0"][:] = data
 
 ## High level functions
 
-These take all the data at once, write it, and return the `Path` to the root of
-the store.
+These take all the data at once, write it, and return the path to the root of
+the store. Local destinations return a `pathlib.Path`; remote destinations return
+the URI string.
 
 | Function | Writes | |
 | -------- | ------ | - |

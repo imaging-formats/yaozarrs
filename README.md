@@ -364,8 +364,8 @@ whichever backend you choose:
 #### Write OME-Zarr stores
 
 `yaozarrs.write.v05` and `yaozarrs.write.v06` write complete stores (images,
-labels, plates, bioformats2raw layouts, and v0.6 scenes) to a local directory,
-from your metadata and array data.
+labels, plates, bioformats2raw layouts, and v0.6 scenes) to a local directory or
+an S3 URI, from your metadata and array data.
 
 ```python
 import numpy as np
