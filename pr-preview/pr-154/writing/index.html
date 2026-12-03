@@ -29,7 +29,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="zensical-0.1.4">
+      <meta name="generator" content="zensical-0.1.5">
     
     
       
@@ -1328,7 +1328,11 @@ the same functions (use the one matching your metadata models), and v0.6 adds
 <a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;SceneBuilder&lt;/span&gt;" href="../API_Reference/yaozarrs.write.v06/#yaozarrs.write.v06.SceneBuilder"><code>SceneBuilder</code></a>, for
 <a href="../ome_zarr_guide/#working-with-scenes">scenes</a>.</p>
 <p>Writing needs an array backend, see <a href="#array-writer-backends">Array writer backends</a>.
-S3 destinations also need <code>io</code> extra dependency (<code>pip install "yaozarrs[io]"</code>).</p>
+S3 destinations also need <code>io</code> extra dependency (<code>pip install "yaozarrs[io]"</code>).
+Remote destinations use the zarr-python writer by default (pass fsspec options
+with <code>storage_options=</code>, as in <code>open_group</code>).  <code>writer="tensorstore"</code> also writes
+to s3 and gcs, using tensorstore's own credential lookup, so it doesn't take
+<code>storage_options</code>.</p>
 <h2 id="the-general-pattern">The general pattern<a class="headerlink" href="#the-general-pattern" title="Link to this section">#</a></h2>
 <ol>
 <li>Build the metadata model that matches your data (see the <a href="../ome_zarr_guide/">Guide to
@@ -1458,7 +1462,8 @@ the arrays:</p>
   <code>pip install "yaozarrs[write-zarr]"</code></li>
 <li><code>"tensorstore"</code>: <a href="https://github.com/google/tensorstore">tensorstore</a>,
   <code>pip install "yaozarrs[write-tensorstore]"</code></li>
-<li><code>"auto"</code> (the default): tensorstore if it's installed, zarr-python otherwise</li>
+<li><code>"auto"</code> (the default): tensorstore if it's installed, zarr-python otherwise
+  (and always zarr-python for a remote destination)</li>
 <li>your own function, see <a href="#custom-writers">Custom writers</a></li>
 </ul>
 <h2 id="custom-writers">Custom writers<a class="headerlink" href="#custom-writers" title="Link to this section">#</a></h2>
@@ -1920,7 +1925,9 @@ they're only there for type checkers, and for these docs.)</p>
 
     <div class="doc doc-contents first">
 
-        <p>The name of a built-in array backend ("auto": tensorstore, if installed).</p>
+        <p>The name of a built-in array backend.</p>
+<p>("auto": tensorstore, if installed, else zarr-python, but always zarr-python for a
+remote destination.)</p>
 
     </div>
 
