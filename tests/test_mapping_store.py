@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from pydantic import ValidationError
 
 import yaozarrs
 from yaozarrs import DimSpec, open_group, v06, validate_ome_json, validate_zarr_store
@@ -299,6 +300,19 @@ def test_malformed_attrs_are_validation_errors(zattrs: bytes) -> None:
         validate_zarr_store(store)
     # (nor do they break the search for the version a child inherits)
     assert open_group(store)["a"].ome_metadata() is None
+
+
+def test_v04_plain_child_has_no_ome_metadata() -> None:
+    # "a" inherits v0.4 from its parent, but has no OME metadata of its own
+    store = {
+        ".zgroup": _ZGROUP,
+        ".zattrs": b'{"multiscales": [{"version": "0.4"}]}',
+        "a/.zgroup": _ZGROUP,
+    }
+    assert open_group(store)["a"].ome_metadata() is None
+    store["a/.zattrs"] = b'{"multiscales": "x"}'
+    with pytest.raises(ValidationError):
+        open_group(store)["a"].ome_metadata()
 
 
 def test_v04_label_named_version() -> None:
