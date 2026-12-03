@@ -385,8 +385,9 @@ write.v05.write_image("example.ome.zarr", image, data)
 ```
 
 The default, `writer="auto"`, uses `tensorstore` if it's installed, and
-`zarr-python` otherwise. Pass `writer="zarr"`, `writer="tensorstore"`, or your
-own array-creation function to choose.
+`zarr-python` otherwise (always `zarr-python` for a remote destination). Pass
+`writer="zarr"`, `writer="tensorstore"`, or your own array-creation function to
+choose.
 
 The `write_*` functions take all the data at once. When you don't have it all
 up front, or want more control over how it's written, use the builders

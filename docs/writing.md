@@ -14,6 +14,10 @@ the same functions (use the one matching your metadata models), and v0.6 adds
 
 Writing needs an array backend, see [Array writer backends](#array-writer-backends).
 S3 destinations also need `io` extra dependency (`pip install "yaozarrs[io]"`).
+Remote destinations use the zarr-python writer by default (pass fsspec options
+with `storage_options=`, as in `open_group`).  `writer="tensorstore"` also writes
+to s3 and gcs, using tensorstore's own credential lookup, so it doesn't take
+`storage_options`.
 
 ## The general pattern
 
@@ -102,6 +106,7 @@ the arrays:
 - `"tensorstore"`: [tensorstore](https://github.com/google/tensorstore),
   `pip install "yaozarrs[write-tensorstore]"`
 - `"auto"` (the default): tensorstore if it's installed, zarr-python otherwise
+  (and always zarr-python for a remote destination)
 - your own function, see [Custom writers](#custom-writers)
 
 ## Custom writers

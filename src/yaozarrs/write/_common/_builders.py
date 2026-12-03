@@ -12,10 +12,10 @@ from functools import partial
 from typing import TYPE_CHECKING, Any, ClassVar, Generic, TypeGuard, TypeVar, cast
 
 from ._arrays import (
-    _check_array_target,
     _create_array_zarr,
     _get_create_func,
     _resolve_chunks,
+    _resolve_writer,
     _write_to_arrays,
 )
 from ._groups import (
@@ -180,9 +180,8 @@ def _prepare_image(
         image, datasets, image_type, chunks=chunks, shards=shards
     )
     datasets_seq = cast("Sequence[ShapeAndDType]", specs)
-    create_func = _get_create_func(writer)
     dest_path = _as_path(dest, storage_options)
-    _check_array_target(writer, dest_path)
+    create_func = _get_create_func(_resolve_writer(writer, dest_path))
     options = getattr(dest_path, "storage_options", None)
     if options and create_func is _create_array_zarr:
         create_func = partial(_create_array_zarr, storage_options=options)
@@ -388,9 +387,8 @@ class _BuilderBase:
         storage_options: dict[str, Any] | None = None,
     ) -> None:
         self._dest = _as_path(dest, storage_options)
-        _check_array_target(writer, self._dest)
         self._storage_options = storage_options
-        self._writer: ZarrWriter = writer
+        self._writer: ZarrWriter = _resolve_writer(writer, self._dest)
         self._chunks: ShapeLike | Literal["auto"] | None = chunks
         self._shards = shards
         self._overwrite = overwrite

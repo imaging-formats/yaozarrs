@@ -319,6 +319,61 @@ def test_tensorstore_rejects_storage_options() -> None:
         PlateBuilder(dest, writer="tensorstore", storage_options=options)
 
 
+def test_remote_default_writer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, credentialed_fs: dict[str, Any]
+) -> None:
+    # (the default writer is zarr-python for remote destinations, even when
+    # tensorstore, which "auto" prefers locally, is installed)
+    zarr = pytest.importorskip("zarr")
+    monkeypatch.chdir(tmp_path)
+    image = _make_image("remote", {"y": 1.0, "x": 1.0})
+    data = np.array([[1, 2], [3, 4]], dtype=np.uint16)
+
+    dest = f"memory://{tmp_path.name}/image.zarr"
+    write_image(dest, image, data)
+    np.testing.assert_array_equal(zarr.open_array(f"{dest}/0", mode="r")[:], data)
+
+    plate = f"memory://{tmp_path.name}/plate.zarr"
+    PlateBuilder(plate).write_well("A", "1", {"0": (image, data)})
+    yaozarrs.validate_zarr_store(plate)
+
+    dest = f"tokenmem://{tmp_path.name}/credentialed.zarr"
+    write_image(dest, image, data, storage_options=credentialed_fs)
+    array = zarr.open_array(f"{dest}/0", mode="r", storage_options=credentialed_fs)
+    np.testing.assert_array_equal(array[:], data)
+
+
+@pytest.mark.parametrize(
+    ("dest", "storage_options", "suggests_tensorstore"),
+    [
+        ("s3://example-bucket/image.zarr", None, True),
+        ("s3://example-bucket/image.zarr", {"anon": True}, False),
+        ("memory://no-zarr/image.zarr", None, False),
+    ],
+    ids=["s3", "s3-storage-options", "memory"],
+)
+def test_remote_default_writer_without_zarr(
+    monkeypatch: pytest.MonkeyPatch,
+    dest: str,
+    storage_options: dict[str, Any] | None,
+    suggests_tensorstore: bool,
+) -> None:
+    # (tensorstore is suggested only where it could write instead)
+    pytest.importorskip("s3fs")
+    pytest.importorskip("tensorstore")
+    monkeypatch.setitem(sys.modules, "zarr", None)  # (as if it weren't installed)
+    image = _make_image("remote", {"y": 1.0, "x": 1.0})
+    data = np.zeros((2, 2), dtype=np.uint16)
+
+    for write in (
+        lambda: write_image(dest, image, data, storage_options=storage_options),
+        lambda: PlateBuilder(dest, storage_options=storage_options),
+    ):
+        with pytest.raises(ImportError) as excinfo:
+            write()
+        assert ("writer='tensorstore'" in str(excinfo.value)) is suggests_tensorstore
+
+
 @pytest.mark.parametrize("writer", WRITERS)
 @pytest.mark.parametrize(
     ("ndim", "dims_scale", "shape"),

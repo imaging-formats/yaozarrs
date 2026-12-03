@@ -173,7 +173,8 @@ def write_image(
         `attributes: {"ome": {...}, "custom": {...}}`.
     writer : "zarr" | "tensorstore" | "auto" | CreateArrayFunc, optional
         Backend to use for writing arrays. "auto" prefers tensorstore if
-        available, otherwise falls back to zarr-python. Pass a custom function
+        available, otherwise falls back to zarr-python (and always uses
+        zarr-python for a remote `dest`). Pass a custom function
         matching the `CreateArrayFunc` protocol for custom backends.
     overwrite : bool, optional
         If True, overwrite existing Zarr group at `dest`. Default is False.

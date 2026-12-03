@@ -8,12 +8,12 @@ import itertools
 import math
 import sys
 from contextlib import nullcontext
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
     from contextlib import AbstractContextManager
-    from pathlib import Path
     from typing import Literal, TypeAlias
 
     import dask.array as da
@@ -24,7 +24,11 @@ if TYPE_CHECKING:
     from ._groups import _RemotePath
 
     WriterName = Literal["zarr", "tensorstore", "auto"]
-    """The name of a built-in array backend ("auto": tensorstore, if installed)."""
+    """The name of a built-in array backend.
+
+    ("auto": tensorstore, if installed, else zarr-python, but always zarr-python for a
+    remote destination.)
+    """
     ZarrWriter: TypeAlias = WriterName | "CreateArrayFunc"
     """A built-in array backend, by name, or a custom array-creating function."""
     CompressionName = Literal["blosc-zstd", "blosc-lz4", "zstd", "none"]
@@ -269,19 +273,37 @@ def _create_array_tensorstore(
     return ts.open(spec).result()
 
 
-def _check_array_target(writer: ZarrWriter, path: Path | _RemotePath) -> None:
-    """Raise before anything is written if `writer` can't write to remote `path`."""
-    if "://" not in str(path) or _get_create_func(writer) is not (
-        _create_array_tensorstore
-    ):
-        return
+def _resolve_writer(writer: ZarrWriter, path: Path | _RemotePath) -> ZarrWriter:
+    """The writer to use at `path` (raising before anything is written, if none can).
+
+    Remote destinations default to zarr-python: tensorstore only writes to s3 or gcs,
+    and can't take `storage_options`.
+    """
+    if isinstance(path, Path):
+        return writer
+
+    if writer == "auto":
+        try:
+            return _get_create_func("zarr")
+        except ImportError as e:
+            if importlib.util.find_spec("tensorstore") and not _tensorstore_error(path):
+                raise ImportError(f"{e}  (Or pass writer='tensorstore'.)") from e
+            raise
+    if writer == "tensorstore" and (error := _tensorstore_error(path)):
+        raise ValueError(error)
+    return writer
+
+
+def _tensorstore_error(path: _RemotePath) -> str | None:
+    """Why the tensorstore writer can't write to `path` (None, if it can)."""
     if str(path).split("://", 1)[0] not in ("s3", "s3a", "gs", "gcs"):
-        raise ValueError(f"TensorStore cannot write to {path}")
-    if getattr(path, "storage_options", None):
-        raise ValueError(
+        return f"TensorStore cannot write to {path}"
+    if path.storage_options:
+        return (
             "The tensorstore writer does not support storage_options: "
             "use writer='zarr'."
         )
+    return None
 
 
 def _align_dask_chunks(data: da.Array, unit: tuple[int, ...]) -> da.Array:
