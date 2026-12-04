@@ -1328,11 +1328,14 @@ the same functions (use the one matching your metadata models), and v0.6 adds
 <a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;SceneBuilder&lt;/span&gt;" href="../API_Reference/yaozarrs.write.v06/#yaozarrs.write.v06.SceneBuilder"><code>SceneBuilder</code></a>, for
 <a href="../ome_zarr_guide/#working-with-scenes">scenes</a>.</p>
 <p>Writing needs an array backend, see <a href="#array-writer-backends">Array writer backends</a>.
-S3 destinations also need <code>io</code> extra dependency (<code>pip install "yaozarrs[io]"</code>).
 Remote destinations use the zarr-python writer by default (pass fsspec options
-with <code>storage_options=</code>, as in <code>open_group</code>).  <code>writer="tensorstore"</code> also writes
-to s3 and gcs, using tensorstore's own credential lookup, so it doesn't take
-<code>storage_options</code>.</p>
+with <code>storage_options=</code>, as in <code>open_group</code>).  <code>writer="tensorstore"</code> is also
+possible for remote destinations, but only for AWS S3 and GCS, using
+tensorstore's own credential lookup: it doesn't take <code>storage_options</code>, or use
+<code>AWS_ENDPOINT_URL</code> (so not for S3-compatible stores such as MinIO).
+S3 destinations need the <code>storage</code> extra (<code>pip install "yaozarrs[storage]"</code>).
+Other filesystems may additionally need their own fsspec package (e.g. <code>gcsfs</code>
+for <code>gs://</code>).</p>
 <h2 id="the-general-pattern">The general pattern<a class="headerlink" href="#the-general-pattern" title="Link to this section">#</a></h2>
 <ol>
 <li>Build the metadata model that matches your data (see the <a href="../ome_zarr_guide/">Guide to
