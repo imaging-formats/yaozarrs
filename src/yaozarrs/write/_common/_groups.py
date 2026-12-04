@@ -87,7 +87,7 @@ def _as_path(
         from fsspec.core import url_to_fs
     except ImportError as e:
         raise ImportError(
-            "Writing to a URI requires fsspec: 'pip install yaozarrs[io]'"
+            "Writing to a URI requires fsspec: 'pip install yaozarrs[storage]'"
         ) from e
     fs, path = url_to_fs(uri, **(storage_options or {}))
     protocol = fs.protocol if isinstance(fs.protocol, str) else fs.protocol[0]

@@ -13,11 +13,14 @@ the same functions (use the one matching your metadata models), and v0.6 adds
 [scenes](ome_zarr_guide/index.md#working-with-scenes).
 
 Writing needs an array backend, see [Array writer backends](#array-writer-backends).
-S3 destinations also need `io` extra dependency (`pip install "yaozarrs[io]"`).
 Remote destinations use the zarr-python writer by default (pass fsspec options
-with `storage_options=`, as in `open_group`).  `writer="tensorstore"` also writes
-to s3 and gcs, using tensorstore's own credential lookup, so it doesn't take
-`storage_options`.
+with `storage_options=`, as in `open_group`).  `writer="tensorstore"` is also
+possible for remote destinations, but only for AWS S3 and GCS, using
+tensorstore's own credential lookup: it doesn't take `storage_options`, or use
+`AWS_ENDPOINT_URL` (so not for S3-compatible stores such as MinIO).
+S3 destinations need the `storage` extra (`pip install "yaozarrs[storage]"`).
+Other filesystems may additionally need their own fsspec package (e.g. `gcsfs`
+for `gs://`).
 
 ## The general pattern
 
