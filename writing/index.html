@@ -29,7 +29,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="zensical-0.1.5">
+      <meta name="generator" content="zensical-0.1.6">
     
     
       
@@ -40,7 +40,7 @@
       
         
       
-      <link rel="stylesheet" href="../assets/stylesheets/modern/main.5cb9f1ba.min.css">
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.66234c7e.min.css">
       
         
           
@@ -69,7 +69,7 @@
     
       <link rel="stylesheet" href="../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce((e,t)=>(e<<5)-e+t.charCodeAt(0),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
 
@@ -1322,12 +1322,20 @@
 
 <h1 id="writing-ome-zarr">Writing OME-Zarr<a class="headerlink" href="#writing-ome-zarr" title="Link to this section">#</a></h1>
 <p><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-module&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-module-name&quot;&gt;yaozarrs.write.v05&lt;/span&gt;" href="../API_Reference/yaozarrs.write.v05/#yaozarrs.write.v05"><code>yaozarrs.write.v05</code></a> and <a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-module&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-module-name&quot;&gt;yaozarrs.write.v06&lt;/span&gt;" href="../API_Reference/yaozarrs.write.v06/#yaozarrs.write.v06"><code>yaozarrs.write.v06</code></a> write complete OME-Zarr
-stores (metadata <em>and</em> array data) to a local directory.  Both have the same
-functions (use the one matching your metadata models), and v0.6 adds
+stores (metadata <em>and</em> array data) to a local directory or an S3 URI.  Both have
+the same functions (use the one matching your metadata models), and v0.6 adds
 <a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-function&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-function-name&quot;&gt;write_scene&lt;/span&gt;" href="../API_Reference/yaozarrs.write.v06/#yaozarrs.write.v06.write_scene"><code>write_scene</code></a> and
 <a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;SceneBuilder&lt;/span&gt;" href="../API_Reference/yaozarrs.write.v06/#yaozarrs.write.v06.SceneBuilder"><code>SceneBuilder</code></a>, for
 <a href="../ome_zarr_guide/#working-with-scenes">scenes</a>.</p>
-<p>Writing needs an array backend, see <a href="#array-writer-backends">Array writer backends</a>.</p>
+<p>Writing needs an array backend, see <a href="#array-writer-backends">Array writer backends</a>.
+Remote destinations use the zarr-python writer by default (pass fsspec options
+with <code>storage_options=</code>, as in <code>open_group</code>).  <code>writer="tensorstore"</code> is also
+possible for remote destinations, but only for AWS S3 and GCS, using
+tensorstore's own credential lookup: it doesn't take <code>storage_options</code>, or use
+<code>AWS_ENDPOINT_URL</code> (so not for S3-compatible stores such as MinIO).
+S3 destinations need the <code>storage</code> extra (<code>pip install "yaozarrs[storage]"</code>).
+Other filesystems may additionally need their own fsspec package (e.g. <code>gcsfs</code>
+for <code>gs://</code>).</p>
 <h2 id="the-general-pattern">The general pattern<a class="headerlink" href="#the-general-pattern" title="Link to this section">#</a></h2>
 <ol>
 <li>Build the metadata model that matches your data (see the <a href="../ome_zarr_guide/">Guide to
@@ -1360,8 +1368,9 @@ per dataset, in the same order.</p>
 <span class="n">arrays</span><span class="p">[</span><span class="s2">"0"</span><span class="p">][:]</span> <span class="o">=</span> <span class="n">data</span>
 </code></pre></div>
 <h2 id="high-level-functions">High level functions<a class="headerlink" href="#high-level-functions" title="Link to this section">#</a></h2>
-<p>These take all the data at once, write it, and return the <code>Path</code> to the root of
-the store.</p>
+<p>These take all the data at once, write it, and return the path to the root of
+the store. Local destinations return a <code>pathlib.Path</code>; remote destinations return
+the URI string.</p>
 <table>
 <thead>
 <tr>
@@ -1456,7 +1465,8 @@ the arrays:</p>
   <code>pip install "yaozarrs[write-zarr]"</code></li>
 <li><code>"tensorstore"</code>: <a href="https://github.com/google/tensorstore">tensorstore</a>,
   <code>pip install "yaozarrs[write-tensorstore]"</code></li>
-<li><code>"auto"</code> (the default): tensorstore if it's installed, zarr-python otherwise</li>
+<li><code>"auto"</code> (the default): tensorstore if it's installed, zarr-python otherwise
+  (and always zarr-python for a remote destination)</li>
 <li>your own function, see <a href="#custom-writers">Custom writers</a></li>
 </ul>
 <h2 id="custom-writers">Custom writers<a class="headerlink" href="#custom-writers" title="Link to this section">#</a></h2>
@@ -1519,7 +1529,7 @@ storage options.  See <code>_create_array_zarr</code> and <code>_create_array_te
 
 <a href="#yaozarrs.write._common._arrays.CreateArrayFunc.__call__" class="headerlink" title="Link to this section">#</a></h4>
 <div class="language-python doc-signature highlight"><pre><span></span><code><span class="nf">__call__</span><span class="p">(</span>
-    <span class="n">path</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;pathlib.Path&lt;/code&gt;" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path">Path</a></span><span class="p">,</span>
+    <span class="n">path</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;pathlib.Path&lt;/code&gt;" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path">Path</a></span> <span class="o">|</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a></span><span class="p">,</span>
     <span class="n">shape</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple">tuple</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#int">int</a></span><span class="p">,</span> <span class="o">...</span><span class="p">],</span>
     <span class="n">dtype</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="&lt;code&gt;typing.Any&lt;/code&gt;" href="https://docs.python.org/3/library/typing.html#typing.Any">Any</a></span><span class="p">,</span>
     <span class="n">chunks</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple">tuple</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#int">int</a></span><span class="p">,</span> <span class="o">...</span><span class="p">],</span>
@@ -1557,11 +1567,11 @@ storage options.  See <code>_create_array_zarr</code> and <code>_create_array_te
                 <code>path</code>
             </td>
             <td>
-                  <code><a class="autorefs autorefs-external" title="&lt;code&gt;pathlib.Path&lt;/code&gt;" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path">Path</a></code>
+                  <code><a class="autorefs autorefs-external" title="&lt;code&gt;pathlib.Path&lt;/code&gt;" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path">Path</a> | <a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a></code>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Path to create array</p>
+                <p>Local path, or URI of a remote destination (e.g. <code>s3://...</code>).</p>
               </div>
             </td>
             <td>
@@ -1918,7 +1928,9 @@ they're only there for type checkers, and for these docs.)</p>
 
     <div class="doc doc-contents first">
 
-        <p>The name of a built-in array backend ("auto": tensorstore, if installed).</p>
+        <p>The name of a built-in array backend.</p>
+<p>("auto": tensorstore, if installed, else zarr-python, but always zarr-python for a
+remote destination.)</p>
 
     </div>
 
@@ -2200,7 +2212,7 @@ they're only there for type checkers, and for these docs.)</p>
       <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["search.highlight","search.suggest","content.code.annotate","content.code.copy","content.code.select","content.footnote.tooltips","content.tabs.link","content.tooltips","navigation.footer","navigation.indexes","toc.follow"],"redirect":null,"search":"../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
     
     
-      <script src="../assets/javascripts/bundle.ef37db6d.min.js"></script>
+      <script src="../assets/javascripts/bundle.6e080b7b.min.js"></script>
       
       
         <script src="../javascripts/yaozarrs-animation.js"></script>
